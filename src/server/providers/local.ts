@@ -196,9 +196,18 @@ export class LocalGitProvider implements GitProvider {
    * Reads by branch name follow the last-fetched origin branch, matching
    * `baseCommit`, so listings and images show what a publish builds on.
    * SHAs and other refs are used as given.
+   *
+   * #19: the raw `ref` is never handed to git. Only a commit SHA that
+   * rev-parse resolved with `--end-of-options` is returned, so a value
+   * like `--output=…` can never become a git option in `show` or
+   * `ls-tree`. A ref that resolves to nothing is refused.
    */
   private async readRef(path: string, ref: string): Promise<string> {
-    return (await commitAt(path, `refs/remotes/origin/${ref}`, this.gitCommand, this.options.env)) ?? ref
+    const remote = await commitAt(path, `refs/remotes/origin/${ref}`, this.gitCommand, this.options.env)
+    if (remote) return remote
+    const resolved = await commitAt(path, ref, this.gitCommand, this.options.env)
+    if (resolved) return resolved
+    throw new Error(`Unknown ref: ${ref}`)
   }
 
   async listMarkdownFiles(repo: string, ref?: string): Promise<FileEntry[]> {
