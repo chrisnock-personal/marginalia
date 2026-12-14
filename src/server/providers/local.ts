@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve, sep } from 'node:path'
@@ -65,7 +65,28 @@ async function run(cmd: string, args: string[], cwd: string, env?: NodeJS.Proces
 
 function inside(root: string, relative: string): string {
   const full = resolve(root, checkRelativePath(relative))
-  if (full !== root && !full.startsWith(`${root}${sep}`)) throw new Error('Path escapes repo')
+  if (!existsSync(root)) return full
+  // #20: a committed symlink must not turn a repo-relative path into a read
+  // or write outside the repo. `resolve` alone does not follow symlinks, so
+  // walk up to the deepest ancestor of the target that already exists (a
+  // publish writes brand-new files), resolve it with realpath, and re-check
+  // the prefix on the resolved path.
+  let probe = full
+  const suffix: string[] = []
+  for (;;) {
+    try {
+      lstatSync(probe)
+      break
+    } catch {
+      suffix.unshift(basename(probe))
+    }
+    const parent = dirname(probe)
+    if (parent === probe) break
+    probe = parent
+  }
+  const realFull = suffix.length ? join(realpathSync(probe), ...suffix) : realpathSync(probe)
+  const realRoot = realpathSync(root)
+  if (realFull !== realRoot && !realFull.startsWith(`${realRoot}${sep}`)) throw new Error('Path escapes repo')
   return full
 }
 
