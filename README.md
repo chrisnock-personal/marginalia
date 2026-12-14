@@ -96,7 +96,7 @@ The env/file token is the fallback after a UI token; **Clear token** removes onl
 | `MARGINALIA_PUBLIC_URL` | `http://127.0.0.1:5173` | Browser origin the OAuth callback redirects to |
 | `MARGINALIA_DRY_RUN` | `0` | `1` commits to a temp worktree but never pushes/opens a PR |
 | `PORT` | `5174` | API port (and the combined production server port) |
-| `MARGINALIA_API_SECRET` | unset | Require this secret on `/api` requests (the desktop app generates one per launch) |
+| `MARGINALIA_API_SECRET` | unset | Require this secret on `/api` requests (the desktop app generates one per launch). Unset in web mode, `/api` requires the same-origin browser session cookie instead (the page's own same-origin requests, including `npm run dev`'s proxy, need no cookie); set the secret for scripts and headless clients. The cookie is per launch, so a browser tab opened before a restart needs a reload |
 | `MARGINALIA_DESKTOP` | `0` | Include desktop-only fields in `/api/config` |
 | `MARGINALIA_GIT` | `git` | Git executable for local repos (desktop prefers dugite) |
 

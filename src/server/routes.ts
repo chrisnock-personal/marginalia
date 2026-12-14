@@ -172,6 +172,13 @@ export function createApiRouter(config: ServerConfig, tokens: TokenState): Route
     const extension = assetPath.split('.').pop()?.toLowerCase() ?? ''
     const mime = ASSET_TYPES[extension] ?? 'application/octet-stream'
     res.setHeader('Cache-Control', 'no-store')
+    // #18: an asset opened as a top-level document must not run script on
+    // this origin. `sandbox` with no allow-* tokens blocks script entirely
+    // and gives the document a unique opaque origin, so it cannot reach
+    // the API either; `nosniff` stops a mislabelled file being read as
+    // HTML.
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+    res.setHeader('X-Content-Type-Options', 'nosniff')
     res.type(mime).send(data)
   })
 
