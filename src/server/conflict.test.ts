@@ -40,7 +40,18 @@ test('publish rejects a stale base SHA and accepts the current one', async () =>
     assert.ok(address && typeof address !== 'string')
     const base = `http://127.0.0.1:${address.port}`
 
-    const head = (await (await fetch(`${base}/api/repos/local/repo/head`)).json()) as { sha: string }
+    // Web mode without MARGINALIA_API_SECRET: the API needs the same-origin
+    // browser session cookie, handed out by any non-/api response (#18).
+    const denied = await fetch(`${base}/api/config`)
+    assert.equal(denied.status, 401)
+    const page = await fetch(`${base}/`)
+    const setCookie = page.headers.get('set-cookie')
+    assert.ok(setCookie?.startsWith('marginalia_web='), 'the page sets the session cookie')
+    const session = setCookie!.split(';')[0]
+
+    const head = (await (
+      await fetch(`${base}/api/repos/local/repo/head`, { headers: { Cookie: session } })
+    ).json()) as { sha: string }
     assert.equal(head.sha, git(['rev-parse', 'HEAD'], repo))
 
     const request = {
@@ -56,7 +67,7 @@ test('publish rejects a stale base SHA and accepts the current one', async () =>
     const post = (baseSha: string) =>
       fetch(`${base}/api/publish`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Cookie: session },
         body: JSON.stringify({ ...request, baseSha }),
       })
 
