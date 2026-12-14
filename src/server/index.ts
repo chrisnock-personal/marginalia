@@ -78,6 +78,16 @@ export function createServer(overrides: Partial<ServerConfig> = {}): {
       next()
     })
     app.use('/api', (req, res, next) => {
+      // Two requests reach the API without the cookie. The GitHub callback is
+      // a cross-site redirect, so the browser drops the SameSite=Strict cookie;
+      // the route itself consumes a single-use OAuth state. A same-origin
+      // browser request comes from Marginalia's own page: in `npm run dev`
+      // Vite serves the page and proxies /api, so the page never gets the
+      // cookie. Browsers send Sec-Fetch-Site: same-origin only for the page's
+      // own origin, which a cross-site page cannot forge; the Host check above
+      // still applies to both.
+      if (req.method === 'GET' && /^\/auth\/github\/callback\/?$/.test(req.path)) return next()
+      if (req.headers['sec-fetch-site'] === 'same-origin') return next()
       if (!secretMatches(cookieValue(req.headers.cookie, 'marginalia_web'), webSecret)) {
         res.status(401).json({ error: 'Local browser session required. Set MARGINALIA_API_SECRET for programmatic access.' })
         return
