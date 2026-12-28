@@ -351,6 +351,8 @@ button.file.active { background: var(--hover); color: var(--ink); font-weight: 6
 @media (max-width: 400px) {
   .toolbar { padding: 4px; gap: 1px; }
   .toolbar .tool { min-width: 0; padding: 6px 5px; }
+  /* One-letter buttons stay wide enough to tap. */
+  .toolbar .tool.tool-bold, .toolbar .tool.tool-italic { min-width: 32px; }
   .toolbar .tool.tool-comment { padding: 5px 8px; }
   .toolbar .toolbar-divider { margin: 0 2px; }
 }

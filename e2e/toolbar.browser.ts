@@ -78,6 +78,9 @@ describe('toolbar on phones (320 to 390 px)', () => {
         const shown = await shownControls(page)
         assert.deepEqual(shown.map((c) => c.label), row)
         assertOneRow(shown)
+        for (const control of shown.filter((c) => c.label === 'B' || c.label === 'I')) {
+          assert.ok(control.right - control.left >= 32, `${control.label} is wide enough to tap`)
+        }
         for (const control of shown) {
           assert.ok(control.left >= 0 && control.right <= width, `${control.label} is on screen`)
         }
