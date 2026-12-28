@@ -2,7 +2,7 @@ import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { TableKit } from '@tiptap/extension-table'
-import { useEffect, useRef, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
 import type { Editor as TiptapEditor } from '@tiptap/react'
 import type { Comment, CommentAnchor, ImageTarget } from '../shared/types'
 import { anchorFromSelection } from './anchors'
@@ -26,6 +26,20 @@ interface Props {
   /** Exactly one of anchor/target is supplied. */
   onAddComment: (anchor: CommentAnchor | null, target?: ImageTarget) => void
   onEditorReady?: (editor: TiptapEditor | null) => void
+}
+
+// Phone-width toolbar: the same breakpoint as the phone layout in styles.css.
+const PHONE_QUERY = '(max-width: 760px)'
+
+function usePhoneToolbar(): boolean {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches)
+  useEffect(() => {
+    const media = window.matchMedia(PHONE_QUERY)
+    const onChange = () => setPhone(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  return phone
 }
 
 function safeFilename(name: string): string {
@@ -54,6 +68,19 @@ export default function Editor({
   const sourceRef = useRef(sourceMarkdown)
   sourceRef.current = sourceMarkdown
   const fileInput = useRef<HTMLInputElement>(null)
+  const phone = usePhoneToolbar()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+
+  // Phone: close the More menu when the user taps anywhere outside it.
+  useEffect(() => {
+    if (!moreOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [moreOpen])
 
   const editor = useEditor(
     {
@@ -191,6 +218,52 @@ export default function Editor({
   return (
     <div className="editor-shell">
       <div className="toolbar">
+        {phone ? (
+          <>
+            {tool('B', () => editor.chain().focus().toggleBold().run(), state?.bold, 'Bold', 'tool-bold')}
+            {tool('I', () => editor.chain().focus().toggleItalic().run(), state?.italic, 'Italic', 'tool-italic')}
+            <span className="toolbar-divider" />
+            {tool('List', () => editor.chain().focus().toggleBulletList().run(), state?.bullet, 'Bullet list')}
+            {tool('Quote', () => editor.chain().focus().toggleBlockquote().run(), state?.quote, 'Quote')}
+            {tool('Table', () => editor.chain().focus().insertTable({ rows: 3, cols: 3 }).run(), state?.table, 'Insert table')}
+            <span className="toolbar-divider" />
+            <div className="tool-more" ref={moreRef}>
+              <button
+                type="button"
+                className="tool tool-more-button"
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                More ▾
+              </button>
+              {moreOpen && (
+                <div
+                  className="tool-more-panel"
+                  role="menu"
+                  onClick={() => setMoreOpen(false)}
+                  onKeyDown={(event) => { if (event.key === 'Escape') setMoreOpen(false) }}
+                >
+                  {tool('Heading', () => editor.chain().focus().toggleHeading({ level: 2 }).run(), state?.heading, 'Heading 2')}
+                  {tool('Numbers', () => editor.chain().focus().toggleOrderedList().run(), state?.ordered, 'Ordered list')}
+                  {tool('Code', () => editor.chain().focus().toggleCodeBlock().run(), state?.codeBlock, 'Code block')}
+                  {tool('Image link', insertImageUrl, false, 'Insert image by URL')}
+                  {tool('Upload', () => fileInput.current?.click(), false, 'Upload images from your computer')}
+                  {state?.table && (
+                    <>
+                      <span className="tool-more-sep" />
+                      {tool('+ row', () => editor.chain().focus().addRowAfter().run(), false, 'Add row')}
+                      {tool('+ col', () => editor.chain().focus().addColumnAfter().run(), false, 'Add column')}
+                      {tool('− row', () => editor.chain().focus().deleteRow().run(), false, 'Delete row')}
+                      {tool('− col', () => editor.chain().focus().deleteColumn().run(), false, 'Delete column')}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
         {tool('B', () => editor.chain().focus().toggleBold().run(), state?.bold, 'Bold', 'tool-bold')}
         {tool('I', () => editor.chain().focus().toggleItalic().run(), state?.italic, 'Italic', 'tool-italic')}
         {tool('Heading', () => editor.chain().focus().toggleHeading({ level: 2 }).run(), state?.heading, 'Heading 2')}
@@ -202,14 +275,6 @@ export default function Editor({
         {tool('Table', () => editor.chain().focus().insertTable({ rows: 3, cols: 3 }).run(), state?.table, 'Insert table')}
         {tool('Image link', insertImageUrl, false, 'Insert image by URL')}
         {tool('Upload', () => fileInput.current?.click(), false, 'Upload images from your computer')}
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={handleFileInput}
-        />
         {state?.table && (
           <>
             <span className="toolbar-divider" />
@@ -217,6 +282,8 @@ export default function Editor({
             {tool('+ col', () => editor.chain().focus().addColumnAfter().run(), false, 'Add column')}
             {tool('− row', () => editor.chain().focus().deleteRow().run(), false, 'Delete row')}
             {tool('− col', () => editor.chain().focus().deleteColumn().run(), false, 'Delete column')}
+          </>
+        )}
           </>
         )}
         <span className="toolbar-spacer" />
@@ -229,6 +296,14 @@ export default function Editor({
         >
           Comment
         </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={handleFileInput}
+        />
       </div>
       <div className="editor-dropzone" onPaste={handlePaste} onDrop={handleDrop} onDragOver={(event) => event.preventDefault()}>
         <EditorContent className="editor-content" editor={editor} />

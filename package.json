@@ -18,7 +18,8 @@
     "dist:desktop": "npm run build:desktop && electron-builder",
     "start": "node dist/server/start.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test 'src/**/*.test.ts'"
+    "test": "tsx --test 'src/**/*.test.ts'",
+    "test:browser": "tsx --test e2e/toolbar.browser.ts"
   },
   "build": {
     "appId": "com.marginalia.app",
@@ -44,7 +45,10 @@
       "target": "nsis"
     },
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "Office"
     }
   },
@@ -70,6 +74,7 @@
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "vite": "^8.3.8"
