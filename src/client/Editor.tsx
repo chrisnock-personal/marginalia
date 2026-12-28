@@ -30,16 +30,18 @@ interface Props {
 
 // Phone-width toolbar: the same breakpoint as the phone layout in styles.css.
 const PHONE_QUERY = '(max-width: 760px)'
+// Very narrow phones (320 to 340 px): Quote also moves under More so the row fits.
+const NARROW_QUERY = '(max-width: 340px)'
 
-function usePhoneToolbar(): boolean {
-  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches)
+function useMediaMatch(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
-    const media = window.matchMedia(PHONE_QUERY)
-    const onChange = () => setPhone(media.matches)
+    const media = window.matchMedia(query)
+    const onChange = () => setMatches(media.matches)
     media.addEventListener('change', onChange)
     return () => media.removeEventListener('change', onChange)
-  }, [])
-  return phone
+  }, [query])
+  return matches
 }
 
 function safeFilename(name: string): string {
@@ -68,9 +70,11 @@ export default function Editor({
   const sourceRef = useRef(sourceMarkdown)
   sourceRef.current = sourceMarkdown
   const fileInput = useRef<HTMLInputElement>(null)
-  const phone = usePhoneToolbar()
+  const phone = useMediaMatch(PHONE_QUERY)
+  const narrow = useMediaMatch(NARROW_QUERY)
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
 
   // Phone: close the More menu when the user taps anywhere outside it.
   useEffect(() => {
@@ -224,11 +228,22 @@ export default function Editor({
             {tool('I', () => editor.chain().focus().toggleItalic().run(), state?.italic, 'Italic', 'tool-italic')}
             <span className="toolbar-divider" />
             {tool('List', () => editor.chain().focus().toggleBulletList().run(), state?.bullet, 'Bullet list')}
-            {tool('Quote', () => editor.chain().focus().toggleBlockquote().run(), state?.quote, 'Quote')}
+            {!narrow && tool('Quote', () => editor.chain().focus().toggleBlockquote().run(), state?.quote, 'Quote')}
             {tool('Table', () => editor.chain().focus().insertTable({ rows: 3, cols: 3 }).run(), state?.table, 'Insert table')}
             <span className="toolbar-divider" />
-            <div className="tool-more" ref={moreRef}>
+            <div
+              className="tool-more"
+              ref={moreRef}
+              onKeyDown={(event) => {
+                // Escape closes the menu whether focus is on More or inside the panel.
+                if (event.key === 'Escape' && moreOpen) {
+                  setMoreOpen(false)
+                  moreButton.current?.focus()
+                }
+              }}
+            >
               <button
+                ref={moreButton}
                 type="button"
                 className="tool tool-more-button"
                 aria-expanded={moreOpen}
@@ -238,12 +253,8 @@ export default function Editor({
                 More ▾
               </button>
               {moreOpen && (
-                <div
-                  className="tool-more-panel"
-                  role="menu"
-                  onClick={() => setMoreOpen(false)}
-                  onKeyDown={(event) => { if (event.key === 'Escape') setMoreOpen(false) }}
-                >
+                <div className="tool-more-panel" role="menu" onClick={() => setMoreOpen(false)}>
+                  {narrow && tool('Quote', () => editor.chain().focus().toggleBlockquote().run(), state?.quote, 'Quote')}
                   {tool('Heading', () => editor.chain().focus().toggleHeading({ level: 2 }).run(), state?.heading, 'Heading 2')}
                   {tool('Numbers', () => editor.chain().focus().toggleOrderedList().run(), state?.ordered, 'Ordered list')}
                   {tool('Code', () => editor.chain().focus().toggleCodeBlock().run(), state?.codeBlock, 'Code block')}

@@ -347,6 +347,14 @@ button.file.active { background: var(--hover); color: var(--ink); font-weight: 6
   .comments-panel { padding: 16px 20px 40px; }
 }
 
+/* Narrow phones (360 to 400 px): tighter spacing so the one row fits without sideways scroll. */
+@media (max-width: 400px) {
+  .toolbar { padding: 4px; gap: 1px; }
+  .toolbar .tool { min-width: 0; padding: 6px 5px; }
+  .toolbar .tool.tool-comment { padding: 5px 8px; }
+  .toolbar .toolbar-divider { margin: 0 2px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }

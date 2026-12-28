@@ -62,40 +62,79 @@ after(async () => {
   await server?.close()
 })
 
-describe('toolbar at 390 px (phone)', () => {
-  it('shows B, I, List, Quote, Table, More and Comment in one row with no sideways scroll', async () => {
+// Phone widths the row must fit. Quote moves under More at 340 px and below.
+const PHONE_ROWS: Array<{ width: number; row: string[]; moreFirst: string[] }> = [
+  { width: 390, row: ['B', 'I', 'List', 'Quote', 'Table', 'More ▾', 'Comment'], moreFirst: [] },
+  { width: 375, row: ['B', 'I', 'List', 'Quote', 'Table', 'More ▾', 'Comment'], moreFirst: [] },
+  { width: 360, row: ['B', 'I', 'List', 'Quote', 'Table', 'More ▾', 'Comment'], moreFirst: [] },
+  { width: 320, row: ['B', 'I', 'List', 'Table', 'More ▾', 'Comment'], moreFirst: ['Quote'] },
+]
+
+describe('toolbar on phones (320 to 390 px)', () => {
+  for (const { width, row, moreFirst } of PHONE_ROWS) {
+    it(`fits one row at ${width} px with no sideways scroll`, async () => {
+      const page = await openPage(width, 740)
+      try {
+        const shown = await shownControls(page)
+        assert.deepEqual(shown.map((c) => c.label), row)
+        assertOneRow(shown)
+        for (const control of shown) {
+          assert.ok(control.left >= 0 && control.right <= width, `${control.label} is on screen`)
+        }
+        const overflow = await page.evaluate(() => {
+          const toolbar = document.querySelector('.toolbar') as HTMLElement
+          return {
+            toolbar: toolbar.scrollWidth - toolbar.clientWidth,
+            page: document.documentElement.scrollWidth - window.innerWidth,
+          }
+        })
+        assert.equal(overflow.toolbar, 0, 'toolbar does not scroll sideways')
+        assert.equal(overflow.page, 0, 'page does not scroll sideways')
+      } finally {
+        await page.close()
+      }
+    })
+
+    it(`puts the other tools under More at ${width} px, all on screen`, async () => {
+      const page = await openPage(width, 740)
+      try {
+        await page.click('text=More ▾')
+        const panel = page.locator('.tool-more-panel')
+        assert.deepEqual(
+          await panel.locator('button').allTextContents(),
+          [...moreFirst, 'Heading', 'Numbers', 'Code', 'Image link', 'Upload'],
+        )
+        const box = await panel.boundingBox()
+        assert.ok(box, 'More panel is shown')
+        assert.ok(box.x >= 0 && box.x + box.width <= width, 'More panel fits the screen')
+        assert.ok(box.y + box.height <= 740, 'More panel fits the screen height')
+      } finally {
+        await page.close()
+      }
+    })
+  }
+
+  it('closes More with Escape right after opening it, and returns focus to More', async () => {
     const page = await openPage(390, 844)
     try {
-      const shown = await shownControls(page)
-      assert.deepEqual(shown.map((c) => c.label), ['B', 'I', 'List', 'Quote', 'Table', 'More ▾', 'Comment'])
-      assertOneRow(shown)
-      for (const control of shown) {
-        assert.ok(control.left >= 0 && control.right <= 390, `${control.label} is on screen`)
-      }
-      const overflow = await page.evaluate(() => {
-        const toolbar = document.querySelector('.toolbar') as HTMLElement
-        return {
-          toolbar: toolbar.scrollWidth - toolbar.clientWidth,
-          page: document.documentElement.scrollWidth - window.innerWidth,
-        }
-      })
-      assert.equal(overflow.toolbar, 0, 'toolbar does not scroll sideways')
-      assert.equal(overflow.page, 0, 'page does not scroll sideways')
+      await page.click('text=More ▾')
+      assert.equal(await page.locator('.tool-more-panel').count(), 1, 'More is open')
+      await page.keyboard.press('Escape')
+      assert.equal(await page.locator('.tool-more-panel').count(), 0, 'Escape closed More')
+      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim())
+      assert.equal(focused, 'More ▾', 'focus is back on More')
     } finally {
       await page.close()
     }
   })
 
-  it('puts Heading, Numbers, Code, Image link and Upload under More, all on screen', async () => {
+  it('closes More with Escape when focus is inside the panel', async () => {
     const page = await openPage(390, 844)
     try {
       await page.click('text=More ▾')
-      const panel = page.locator('.tool-more-panel')
-      assert.deepEqual(await panel.locator('button').allTextContents(), ['Heading', 'Numbers', 'Code', 'Image link', 'Upload'])
-      const box = await panel.boundingBox()
-      assert.ok(box, 'More panel is shown')
-      assert.ok(box.x >= 0 && box.x + box.width <= 390, 'More panel fits the screen')
-      assert.ok(box.y + box.height <= 844, 'More panel fits the screen height')
+      await page.locator('.tool-more-panel button').first().focus()
+      await page.keyboard.press('Escape')
+      assert.equal(await page.locator('.tool-more-panel').count(), 0, 'Escape closed More')
     } finally {
       await page.close()
     }
