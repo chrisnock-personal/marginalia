@@ -329,12 +329,32 @@ button.file.active { background: var(--hover); color: var(--ink); font-weight: 6
   .topbar-right .primary { margin-left: 4px; height: 36px; }
   .workspace { display: block; overflow: visible; }
   .files-panel { width: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 10px 12px; }
-  .toolbar { top: 52px; flex-wrap: nowrap; overflow-x: auto; padding: 4px 8px; border-bottom: 1px solid var(--rule); }
+  .toolbar { top: 52px; flex-wrap: nowrap; overflow: visible; padding: 4px 8px; border-bottom: 1px solid var(--rule); }
   .tool { min-height: 40px; white-space: nowrap; flex-shrink: 0; }
   .toolbar-divider, .toolbar-spacer { flex-shrink: 0; }
+  .toolbar .toolbar-divider { margin: 0 3px; }
+  /* One row on a phone: the less-used tools sit in a More menu. */
+  .tool-more { position: relative; flex-shrink: 0; }
+  .tool-more-panel {
+    position: absolute; top: calc(100% + 4px); right: 0; z-index: 5; display: grid; gap: 2px;
+    min-width: 180px; padding: 6px; background: var(--paper); border: 1px solid var(--rule);
+    border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+  }
+  .tool-more-panel .tool { text-align: left; min-height: 40px; }
+  .tool-more-sep { height: 1px; background: var(--rule); margin: 4px 0; }
   .editor-content { padding: 24px 20px 48px; }
   .editor-content .ProseMirror { min-height: 40vh; }
   .comments-panel { padding: 16px 20px 40px; }
+}
+
+/* Narrow phones (360 to 400 px): tighter spacing so the one row fits without sideways scroll. */
+@media (max-width: 400px) {
+  .toolbar { padding: 4px; gap: 1px; }
+  .toolbar .tool { min-width: 0; padding: 6px 5px; }
+  /* One-letter buttons stay wide enough to tap. */
+  .toolbar .tool.tool-bold, .toolbar .tool.tool-italic { min-width: 32px; }
+  .toolbar .tool.tool-comment { padding: 5px 8px; }
+  .toolbar .toolbar-divider { margin: 0 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
