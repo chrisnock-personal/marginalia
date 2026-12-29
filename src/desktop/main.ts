@@ -11,11 +11,13 @@ import {
   Menu,
   safeStorage,
   shell,
+  type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
 import { loadConfig } from '../server/config'
 import { createServer } from '../server/index'
 import { findGit } from './git'
+import { isAppFrame } from './ipcGuard'
 import { readSettings, settingsPath, writeSettings, type DesktopSettings } from './settings'
 
 const execFileAsync = promisify(execFile)
@@ -46,7 +48,11 @@ function openExternalSafely(url: string): void {
 
 /** IPC must come from the app's own page, not from anything else loaded later. */
 function fromApp(frameUrl: string | undefined): boolean {
-  try { return Boolean(launchUrl) && new URL(frameUrl ?? '').origin === new URL(launchUrl).origin } catch { return false }
+  return isAppFrame(frameUrl, launchUrl)
+}
+
+function requireApp(event: IpcMainInvokeEvent): void {
+  if (!fromApp(event.senderFrame?.url)) throw new Error('Refusing a request from outside the app page')
 }
 
 async function start(): Promise<void> {
@@ -130,14 +136,19 @@ async function start(): Promise<void> {
     event.returnValue = fromApp(event.senderFrame?.url) ? secret : ''
   })
 
-  ipcMain.handle('marginalia:chooseFolder', async () => {
+  ipcMain.handle('marginalia:chooseFolder', async (event) => {
+    requireApp(event)
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] })
     return result.canceled ? null : (result.filePaths[0] ?? null)
   })
 
-  ipcMain.handle('marginalia:listRepos', () => settings.repos)
+  ipcMain.handle('marginalia:listRepos', (event) => {
+    requireApp(event)
+    return settings.repos
+  })
 
-  ipcMain.handle('marginalia:addRepo', async (_event, folder: string) => {
+  ipcMain.handle('marginalia:addRepo', async (event, folder: string) => {
+    requireApp(event)
     const path = resolve(folder)
     if (!existsSync(path)) throw new Error(`Folder does not exist: ${path}`)
     if (!await isGitRepository(path)) throw new Error(`${path} is not a git repository`)
@@ -154,14 +165,16 @@ async function start(): Promise<void> {
     return settings.repos
   })
 
-  ipcMain.handle('marginalia:removeRepo', async (_event, id: string) => {
+  ipcMain.handle('marginalia:removeRepo', async (event, id: string) => {
+    requireApp(event)
     settings.repos = settings.repos.filter((repo) => repo.id !== id)
     roots.delete(id)
     persist()
     return settings.repos
   })
 
-  ipcMain.handle('marginalia:openExternal', async (_event, url: string) => {
+  ipcMain.handle('marginalia:openExternal', async (event, url: string) => {
+    requireApp(event)
     const parsed = new URL(url)
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error(`Refusing to open ${parsed.protocol} URL`)

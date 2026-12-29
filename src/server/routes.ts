@@ -10,6 +10,18 @@ import {
   requestDeviceCode,
 } from './oauth'
 
+/** Browser-bound copy of the OAuth state. Lax, so GitHub's redirect back still sends it. */
+const OAUTH_COOKIE = 'marginalia_oauth'
+const OAUTH_COOKIE_ATTRIBUTES = 'Path=/api/auth/github; HttpOnly; SameSite=Lax'
+
+function cookieValue(cookieHeader: string | undefined, name: string): string {
+  const row = String(cookieHeader ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`))
+  return row ? row.slice(name.length + 1) : ''
+}
+
 export function createApiRouter(config: ServerConfig, tokens: TokenState): Router {
   const router = express.Router()
   const oauthStates = new OAuthState()
@@ -62,15 +74,22 @@ export function createApiRouter(config: ServerConfig, tokens: TokenState): Route
 
   router.get('/auth/github/url', (_req, res) => {
     if (!config.oauth) throw new HttpError(400, 'GitHub OAuth is not configured')
-    res.json({ url: authorizeUrl(config.oauth, oauthStates.issue()) })
+    const state = oauthStates.issue()
+    // The state is also tied to this browser: the callback accepts it only
+    // with this cookie, so a sign-in started elsewhere cannot be finished here.
+    res.setHeader('Set-Cookie', `${OAUTH_COOKIE}=${state}; ${OAUTH_COOKIE_ATTRIBUTES}; Max-Age=600`)
+    res.json({ url: authorizeUrl(config.oauth, state) })
   })
 
   router.get('/auth/github/callback', async (req, res) => {
     const code = typeof req.query.code === 'string' ? req.query.code : ''
     const state = typeof req.query.state === 'string' ? req.query.state : ''
+    const bound = cookieValue(req.headers.cookie, OAUTH_COOKIE)
+    // The sign-in cookie is used once: clear it on every answer.
+    res.setHeader('Set-Cookie', `${OAUTH_COOKIE}=; ${OAUTH_COOKIE_ATTRIBUTES}; Max-Age=0`)
     const fail = (message: string) =>
       res.redirect(`${config.publicUrl}/?auth=error&message=${encodeURIComponent(message)}`)
-    if (!config.oauth || !code || !state || !oauthStates.consume(state)) {
+    if (!config.oauth || !code || !state || !bound || bound !== state || !oauthStates.consume(state)) {
       fail('Invalid GitHub sign-in response')
       return
     }
