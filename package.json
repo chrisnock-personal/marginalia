@@ -45,7 +45,10 @@
       "target": "nsis"
     },
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "Office"
     }
   },
@@ -78,5 +81,8 @@
   },
   "optionalDependencies": {
     "dugite": "^3.3.3"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   }
 }
