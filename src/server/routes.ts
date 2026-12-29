@@ -72,8 +72,15 @@ export function createApiRouter(config: ServerConfig, tokens: TokenState): Route
     res.json({ configured: tokens.configured })
   })
 
-  router.get('/auth/github/url', (_req, res) => {
+  router.get('/auth/github/url', (req, res) => {
     if (!config.oauth) throw new HttpError(400, 'GitHub OAuth is not configured')
+    // Cookies are per host name, so the state cookie reaches the callback only
+    // when this page is open on the callback's host (localhost and 127.0.0.1
+    // are different hosts). Otherwise say where to sign in instead.
+    const callbackHost = new URL(config.oauth.redirectUri).hostname
+    if (req.hostname !== callbackHost) {
+      throw new HttpError(400, `Open Marginalia at ${config.publicUrl} to sign in with GitHub`)
+    }
     const state = oauthStates.issue()
     // The state is also tied to this browser: the callback accepts it only
     // with this cookie, so a sign-in started elsewhere cannot be finished here.
