@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { App, Rectangle } from 'electron'
 import type { LocalRepoInfo } from '../shared/types'
@@ -36,5 +36,8 @@ export function readSettings(path: string): DesktopSettings {
 
 export function writeSettings(path: string, settings: DesktopSettings): void {
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
+  // The file holds local repo paths and the encrypted token: owner-only. The
+  // mode argument only applies to a new file, so an existing one is tightened too.
+  writeFileSync(path, `${JSON.stringify(settings, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 })
+  chmodSync(path, 0o600)
 }
